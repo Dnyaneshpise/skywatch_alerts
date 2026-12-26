@@ -28,10 +28,10 @@ pipeline {
     }
 
     stages {
-        stage('Checkout & Info') {
+        stage('Build Info') {
             steps {
-                // Pull the exact commit that triggered this build.
-                checkout scm
+                // Note: Jenkins automatically runs "Declarative: Checkout SCM" before this stage,
+                // so we don't need to call `checkout scm` a second time here.
 
                 // Save basic info so logs clearly show what was built.
                 sh '''
@@ -83,8 +83,19 @@ pipeline {
 
         stage('Build') {
             steps {
-                // Compiles Next.js for production to confirm the app builds cleanly.
-                sh 'npm run build'
+                // Pull the env file from Jenkins's encrypted Credentials vault (never stored in Git).
+                // Create this once in: Manage Jenkins -> Credentials -> Global -> Secret file
+                // with ID: `skywatch-env-local`
+                //
+                // `trap` guarantees `.env.local` is deleted immediately when this shell exits,
+                // even if `npm run build` crashes. Never print/cat this file into build logs.
+                withCredentials([file(credentialsId: 'skywatch-env-local', variable: 'ENV_FILE')]) {
+                    sh '''
+                        trap 'rm -f .env.local' EXIT
+                        cp "$ENV_FILE" .env.local
+                        npm run build
+                    '''
+                }
             }
         }
 
@@ -112,6 +123,8 @@ pipeline {
     // Runs at the end of every build, no matter what happened above.
     post {
         always {
+            // Extra safety: make sure no temporary secret file is left in the workspace.
+            sh 'rm -f .env.local'
             // Save all generated reports so you can download them from the Jenkins build page.
             archiveArtifacts artifacts: "${REPORTS_DIR}/**", allowEmptyArchive: true
         }
