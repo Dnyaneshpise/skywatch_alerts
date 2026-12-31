@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMap } from "react-leaflet";
 import useLocation from "@/hooks/useLocation";
 import { fetchNearbyFlights } from "@/lib/flights/adsbClient";
@@ -119,10 +119,19 @@ function formatNumber(value: number | undefined, fallback = "N/A") {
 }
 
 export default function LiveRadar() {
-  const { coords, formatted, error: locationError } = useLocation();
+  const {
+    coords,
+    formatted,
+    accuracy,
+    updatedAt,
+    error: locationError,
+  } = useLocation();
   const [flights, setFlights] = useState<FlightData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Only show the full-screen loading overlay on the very first fetch so the
+  // radar doesn't flash every time the location is corrected/refreshed.
+  const hasLoaded = useRef(false);
 
   const mapCenter: [number, number] = [
     coords?.latitude || defaultCoords.latitude,
@@ -134,7 +143,7 @@ export default function LiveRadar() {
 
     const fetchData = async () => {
       try {
-        setLoading(true);
+        if (!hasLoaded.current) setLoading(true);
         setError(null);
 
         const currentCoords = coords || defaultCoords;
@@ -157,6 +166,7 @@ export default function LiveRadar() {
         }
       } finally {
         if (mounted) {
+          hasLoaded.current = true;
           setLoading(false);
         }
       }
@@ -199,6 +209,15 @@ export default function LiveRadar() {
         </div>
       )}
 
+      {coords && (
+        <div className="absolute bottom-2 right-2 z-20 rounded-md bg-slate-900/90 text-slate-100 px-2 py-1 text-[11px] shadow-lg">
+          <span className="font-mono">
+            {formatted}
+            {accuracy && accuracy > 0 ? ` · ±${Math.round(accuracy)} m` : ""}
+          </span>
+        </div>
+      )}
+
       {loading && (
         <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-10">
           <div className="text-center">
@@ -226,6 +245,16 @@ export default function LiveRadar() {
                 {formatted ||
                   `${defaultCoords.latitude.toFixed(4)}, ${defaultCoords.longitude.toFixed(4)}`}
               </div>
+              {coords && (
+                <div className="text-xs text-gray-500 mt-1">
+                  {accuracy && accuracy > 0
+                    ? `Accuracy ±${Math.round(accuracy)} m`
+                    : "Accuracy not reported"}
+                  {updatedAt
+                    ? ` · updated ${new Date(updatedAt).toLocaleTimeString()}`
+                    : ""}
+                </div>
+              )}
             </div>
           </Popup>
         </Marker>

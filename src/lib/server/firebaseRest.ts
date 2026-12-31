@@ -6,14 +6,15 @@ type FirebaseUser = {
   displayName?: string;
 };
 
-type FirestoreValue =
+export type FirestoreValue =
   | { stringValue: string }
   | { integerValue: string }
   | { doubleValue: number }
   | { booleanValue: boolean }
   | { timestampValue: string }
   | { nullValue: null }
-  | { arrayValue: { values?: FirestoreValue[] } };
+  | { arrayValue: { values?: FirestoreValue[] } }
+  | { mapValue: { fields?: Record<string, FirestoreValue> } };
 
 type FirestoreDocument = {
   name: string;
@@ -188,6 +189,23 @@ function toFirestoreValue(value: unknown): FirestoreValue | null {
     return { nullValue: null };
   }
 
+  if (Array.isArray(value)) {
+    return {
+      arrayValue: {
+        values: value
+          .map(toFirestoreValue)
+          .filter((item): item is FirestoreValue => item !== null),
+      },
+    };
+  }
+
+  if (typeof value === "object") {
+    const fields = toFirestoreFields(value as Record<string, unknown>);
+    return Object.keys(fields).length > 0
+      ? { mapValue: { fields } }
+      : { mapValue: {} };
+  }
+
   return null;
 }
 
@@ -219,6 +237,10 @@ function fromFirestoreValue(value: FirestoreValue): unknown {
 
   if ("arrayValue" in value) {
     return (value.arrayValue.values ?? []).map(fromFirestoreValue);
+  }
+
+  if ("mapValue" in value) {
+    return fromFirestoreFields(value.mapValue.fields);
   }
 
   return null;
@@ -366,7 +388,7 @@ async function getServerAccessToken(): Promise<string> {
   return cachedAccessToken.token;
 }
 
-function readServiceAccount() {
+export function readServiceAccount() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
 
   if (!raw) {
@@ -391,7 +413,7 @@ function readServiceAccount() {
   };
 }
 
-async function signJwt(
+export async function signJwt(
   header: Record<string, unknown>,
   payload: Record<string, unknown>,
   privateKey: string,

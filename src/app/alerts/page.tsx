@@ -81,6 +81,9 @@ export default function AlertsPage() {
     loading: false,
     pending: false,
     message: "",
+    linkUrl: "",
+    webChatUrl: "",
+    token: "",
   });
 
   useEffect(() => {
@@ -249,34 +252,83 @@ export default function AlertsPage() {
     });
   };
 
-  const connectTelegram = async () => {
+  const connectTelegram = async (openInWeb = false) => {
     if (!user) return;
 
     setTelegram((current) => ({ ...current, loading: true, message: "" }));
     try {
-      const token = await user.getIdToken();
+      const idToken = await user.getIdToken();
       const response = await fetch("/api/telegram/link", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${idToken}` },
       });
       const data = await response.json();
       if (!response.ok)
         throw new Error(data.error || "Failed to create Telegram link");
 
+      const linkUrl = String(data.webUrl || data.url || "");
+      const webChatUrl = String(data.webChatUrl || "");
+      const token = String(data.token || "");
+      const command = token ? `/start ${token}` : "";
+      const base = { linkUrl, webChatUrl, token };
+
+      if (openInWeb) {
+        // Telegram Web flow: open the bot chat directly and hand the user the
+        // /start command to paste (web.telegram.org cannot auto-send it).
+        const popup = window.open(
+          webChatUrl || linkUrl,
+          "_blank",
+          "noopener,noreferrer",
+        );
+        if (command) {
+          try {
+            await navigator.clipboard.writeText(command);
+          } catch {
+            // Clipboard unavailable - the message below explains the fallback.
+          }
+        }
+        setTelegram((current) => ({
+          ...current,
+          loading: false,
+          pending: true,
+          ...base,
+          message: popup
+            ? command
+              ? "Telegram Web opened. The /start command was copied to your clipboard - paste it into the bot chat and send it. This page will update automatically."
+              : "Telegram Web opened. Send the /start command in the bot chat to connect."
+            : command
+              ? "Telegram Web didn't open (popup blocked). Paste the copied /start command into the bot chat."
+              : "Telegram Web didn't open (popup blocked). Use the Copy link button below.",
+        }));
+        return;
+      }
+
       const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(
         window.navigator.userAgent,
       );
       if (isPhone) {
-        window.location.href = data.appUrl || data.url;
+        window.location.href = data.appUrl || linkUrl;
       } else {
-        window.open(data.webUrl || data.url, "_blank", "noopener,noreferrer");
+        const popup = window.open(linkUrl, "_blank", "noopener,noreferrer");
+        if (!popup) {
+          setTelegram((current) => ({
+            ...current,
+            loading: false,
+            pending: true,
+            ...base,
+            message:
+              "Telegram didn't open automatically (popup blocked). Copy the link, then open it on any device where you use Telegram.",
+          }));
+          return;
+        }
       }
       setTelegram((current) => ({
         ...current,
         loading: false,
         pending: true,
+        ...base,
         message:
-          "Telegram opened. Press Start in the bot, then this page will update automatically.",
+          "Telegram opened. The /start command is pre-filled - press Send once, then this page updates automatically.",
       }));
     } catch (err) {
       setTelegram((current) => ({
@@ -510,7 +562,11 @@ export default function AlertsPage() {
                   pending={telegram.pending}
                   username={telegram.username}
                   message={telegram.message}
+                  linkUrl={telegram.linkUrl}
+                  webChatUrl={telegram.webChatUrl}
+                  token={telegram.token}
                   onConnect={connectTelegram}
+                  onWeb={() => connectTelegram(true)}
                   onRefresh={loadTelegramStatus}
                 />
               )}
@@ -872,7 +928,11 @@ function TelegramConnectCard({
   pending,
   username,
   message,
+  linkUrl,
+  webChatUrl,
+  token,
   onConnect,
+  onWeb,
   onRefresh,
 }: {
   connected: boolean;
@@ -880,9 +940,26 @@ function TelegramConnectCard({
   pending: boolean;
   username: string;
   message: string;
+  linkUrl: string;
+  webChatUrl: string;
+  token: string;
   onConnect: () => void;
+  onWeb: () => void;
   onRefresh: () => void;
 }) {
+  const [copied, setCopied] = useState("");
+
+  const copyText = async (text: string, label: string) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+      setTimeout(() => setCopied(""), 2000);
+    } catch {
+      // Clipboard unavailable - ignore.
+    }
+  };
+
   return (
     <div className="rounded-md border border-gray-300 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
       <div className="flex items-start justify-between gap-4">
@@ -893,7 +970,7 @@ function TelegramConnectCard({
           <p className="text-sm text-slate-400">
             {connected
               ? `Connected${username ? ` to @${username}` : ""}.`
-              : "Open @skywatchalertsbot in Telegram and press Start. SkyWatch will save the chat automatically."}
+              : "Open @skywatchalertsbot in Telegram and press Send - the /start command is pre-filled. Using Telegram Web? Use Open in Web below."}
           </p>
           {message && <p className="mt-2 text-xs text-cyan-300">{message}</p>}
         </div>
@@ -918,12 +995,41 @@ function TelegramConnectCard({
         </button>
         <button
           type="button"
+          onClick={onWeb}
+          disabled={loading}
+          className="rounded-md border border-slate-600 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
+        >
+          Open in Web
+        </button>
+        <button
+          type="button"
           onClick={onRefresh}
           disabled={loading}
           className="rounded-md border border-slate-600 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
         >
           Check status
         </button>
+        {linkUrl && (
+          <button
+            type="button"
+            onClick={() => copyText(linkUrl, "link")}
+            disabled={loading}
+            className="rounded-md border border-slate-600 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
+          >
+            {copied === "link" ? "Copied!" : "Copy link"}
+          </button>
+        )}
+        {token && (
+          <button
+            type="button"
+            onClick={() => copyText(`/start ${token}`, "start")}
+            disabled={loading}
+            className="rounded-md border border-slate-600 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
+            title="Copy the /start command to paste into the bot chat (needed when using Telegram Web)"
+          >
+            {copied === "start" ? "Copied!" : "Copy /start"}
+          </button>
+        )}
       </div>
     </div>
   );
