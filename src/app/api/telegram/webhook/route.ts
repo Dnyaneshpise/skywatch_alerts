@@ -5,6 +5,8 @@ import {
   toFirestoreFields,
   type FirestoreDocument,
 } from "@/lib/server/firebaseRest";
+import { sendTelegramMessage } from "@/lib/server/telegramMessage";
+import { upsertTelegramAccount } from "@/lib/server/telegramAuth";
 
 export const runtime = "nodejs";
 
@@ -38,7 +40,13 @@ export async function POST(request: Request) {
     const update = (await request.json()) as TelegramUpdate;
     const text = update.message?.text ?? "";
     const chatId = update.message?.chat?.id;
-    const token = text.match(/^\/start(?:\s+|$)(.*)$/)?.[1]?.trim();
+    // Telegram Web cannot pre-fill the start command, so a user who opens the
+    // bot there may simply paste the generated token as a plain message.
+    // Accept both "/start <token>" and a bare token message.
+    let token = text.trim().startsWith("/start ") ? text.trim().slice("/start ".length).trim() : "";
+    if (!token && /^[A-Za-z0-9_-]{6,40}$/.test(text.trim())) {
+      token = text.trim();
+    }
 
     if (!chatId) {
       return NextResponse.json({ ok: true });
@@ -102,6 +110,19 @@ export async function POST(request: Request) {
       }),
     });
 
+    // Keep the Telegram-login lookup index in sync so the user can later sign
+    // in with their Telegram username (multiple users may share the same
+    // Telegram account - the index stores the full list).
+    if (username) {
+      await upsertTelegramAccount(username, {
+        userId,
+        email: String(link.email ?? ""),
+        displayName: String(link.displayName ?? ""),
+        chatId: String(chatId),
+        connectedAt,
+      });
+    }
+
     await firestoreRequest(`telegramLinks/${token}`, { method: "DELETE" });
     await sendTelegramMessage(
       String(chatId),
@@ -113,21 +134,4 @@ export async function POST(request: Request) {
     console.error("Telegram webhook error:", error);
     return NextResponse.json({ ok: false }, { status: 500 });
   }
-}
-
-async function sendTelegramMessage(chatId: string, text: string) {
-  if (!process.env.TELEGRAM_BOT_TOKEN) return;
-
-  await fetch(
-    `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        disable_web_page_preview: true,
-      }),
-    },
-  );
 }

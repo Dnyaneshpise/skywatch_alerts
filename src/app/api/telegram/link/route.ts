@@ -30,6 +30,7 @@ export async function POST(request: Request) {
         fields: toFirestoreFields({
           userId: user.localId,
           email: user.email ?? "",
+          displayName: user.displayName ?? "",
           createdAt: now.toISOString(),
           expiresAt,
         }),
@@ -54,7 +55,17 @@ export async function POST(request: Request) {
     return NextResponse.json({
       url: `https://t.me/${username}?start=${token}`,
       appUrl: `tg://resolve?domain=${username}&start=${token}`,
-      webUrl: `https://web.telegram.org/k/#@${username}?start=${token}`,
+      // Telegram ignores #fragment parts when parsing deep links (see
+      // https://core.telegram.org/api/links), so the start payload MUST be a
+      // query parameter on a t.me / tg:// deep link for it to be pre-filled
+      // into the bot chat (the user still presses Send once - Telegram never
+      // auto-sends commands).
+      webUrl: `https://t.me/${username}?start=${token}`,
+      // Direct chat URL for Telegram Web (web.telegram.org/k). It cannot carry
+      // the start payload, so users who open the bot there must send the
+      // copied "/start <token>" command - the webhook accepts either form.
+      webChatUrl: `https://web.telegram.org/k/#/im?p=@${username}`,
+      token,
       expiresAt,
     });
   } catch (error) {

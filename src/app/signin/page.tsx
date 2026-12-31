@@ -1,13 +1,131 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import {
+  signInWithCustomToken,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+} from 'firebase/auth';
 import { auth } from '@/lib/flights/firebase';
 import { useAuth } from '@/hooks/UseAuth';
 import { signInWithGoogle } from '@/lib/auth/googleSignIn';
-import { Mail, Lock, LogIn, ArrowRight, Shield, Eye, EyeOff } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  LogIn,
+  ArrowRight,
+  Shield,
+  Eye,
+  EyeOff,
+  Send,
+} from 'lucide-react';
+
+type TelegramAccount = {
+  userId: string;
+  email?: string;
+  displayName?: string;
+};
+
+/**
+ * 6-box one-time-code input. Each box holds a single digit. Typing advances to
+ * the next box, backspace walks back, and pasting "123456" splits the digits
+ * across all six boxes automatically.
+ */
+function OtpInput({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+}) {
+  const size = 6;
+  const refs = Array.from({ length: size }, () =>
+    useRef<HTMLInputElement>(null),
+  );
+
+  const setDigit = (index: number, digit: string) => {
+    const chars = value.slice(0, size).padEnd(size, '\0').split('');
+    chars[index] = digit;
+    onChange(chars.join('').replace(/\0/g, ''));
+  };
+
+  const focusBox = (index: number) => {
+    if (index >= 0 && index < size) {
+      refs[index].current?.focus();
+    }
+  };
+
+  const handleChange = (index: number, raw: string) => {
+    if (raw && !/^\d+$/.test(raw)) return; // ignore any non-digit keystroke
+    const digit = raw.slice(-1);
+    setDigit(index, digit);
+    if (digit && index < size - 1) focusBox(index + 1);
+  };
+
+  const handleKeyDown = (index: number, event: React.KeyboardEvent) => {
+    if (event.key === 'Backspace') {
+      event.preventDefault();
+      if (value[index]) {
+        setDigit(index, '');
+      } else if (index > 0) {
+        setDigit(index - 1, '');
+        focusBox(index - 1);
+      }
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      focusBox(index - 1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      focusBox(index + 1);
+    }
+  };
+
+  const handlePaste = (event: React.ClipboardEvent) => {
+    let pasted = '';
+    try {
+      pasted =
+        event.clipboardData?.getData('text/plain') ||
+        event.clipboardData?.getData('text') ||
+        '';
+    } catch {
+      pasted = '';
+    }
+    const digits = pasted.replace(/[^0-9]/g, '');
+    if (digits) {
+      event.preventDefault();
+      onChange(digits.slice(0, size));
+      focusBox(Math.min(digits.length, size) - 1);
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-center gap-2">
+      {Array.from({ length: size }, (_, index) => (
+        <input
+          key={index}
+          ref={refs[index]}
+          type="text"
+          inputMode="numeric"
+          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={1}
+          value={value[index] ?? ''}
+          onChange={(event) => handleChange(index, event.target.value)}
+          onKeyDown={(event) => handleKeyDown(index, event)}
+          onPaste={handlePaste}
+          disabled={disabled}
+          aria-label={`Code digit ${index + 1} of ${size}`}
+          className="w-12 h-14 rounded-lg bg-slate-700/50 border border-slate-600 text-center text-2xl text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all duration-300 disabled:opacity-60"
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function SignInPage() {
   const [email, setEmail] = useState('');
@@ -20,9 +138,21 @@ export default function SignInPage() {
   const router = useRouter();
   const { user } = useAuth();
 
+  // ---- Telegram login state ----
+  const telegramSigningRef = useRef(false);
+  const [telegramUsername, setTelegramUsername] = useState('');
+  const [telegramOtpToken, setTelegramOtpToken] = useState('');
+  const [telegramOtp, setTelegramOtp] = useState('');
+  const [telegramAccounts, setTelegramAccounts] = useState<TelegramAccount[]>([]);
+  const [telegramError, setTelegramError] = useState('');
+  const [telegramLoading, setTelegramLoading] = useState(false);
+  const [telegramStep, setTelegramStep] = useState<
+    'idle' | 'otp' | 'choose' | 'signing'
+  >('idle');
+
   // Redirect if already authenticated
   React.useEffect(() => {
-    if (user) {
+    if (user && !telegramSigningRef.current) {
       router.push('/');
     }
   }, [user, router]);
@@ -55,6 +185,110 @@ export default function SignInPage() {
       setError(error.message || 'Failed to sign in with Google');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const sendTelegramOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!telegramUsername.trim() || telegramLoading) return;
+
+    setTelegramLoading(true);
+    setTelegramError('');
+
+    try {
+      const response = await fetch('/api/auth/telegram/request-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: telegramUsername.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to send the login code');
+      }
+
+      setTelegramOtpToken(data.token);
+      setTelegramOtp('');
+      setTelegramAccounts([]);
+      setTelegramStep('otp');
+    } catch (error: any) {
+      setTelegramError(error.message || 'Failed to send the login code');
+    } finally {
+      setTelegramLoading(false);
+    }
+  };
+
+  const verifyTelegramOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!telegramOtp.trim() || telegramLoading) return;
+
+    setTelegramLoading(true);
+    setTelegramError('');
+
+    try {
+      const response = await fetch('/api/auth/telegram/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: telegramOtpToken,
+          otp: telegramOtp.trim(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Incorrect code');
+      }
+
+      const accounts = (data.accounts || []) as TelegramAccount[];
+      if (accounts.length === 0) {
+        throw new Error('No linked accounts found for this code.');
+      }
+
+      if (accounts.length === 1) {
+        // Single matching account - continue straight to sign-in.
+        await finishTelegramLogin(accounts[0].userId);
+      } else {
+        // Multiple SkyWatch accounts share this Telegram link - let the user choose.
+        setTelegramAccounts(accounts);
+        setTelegramStep('choose');
+      }
+    } catch (error: any) {
+      setTelegramError(error.message || 'Verification failed');
+      setTelegramStep('otp');
+    } finally {
+      setTelegramLoading(false);
+    }
+  };
+
+  const finishTelegramLogin = async (userId: string) => {
+    telegramSigningRef.current = true;
+    setTelegramLoading(true);
+    setTelegramError('');
+    setTelegramStep('signing');
+
+    try {
+      const response = await fetch('/api/auth/telegram/finalize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: telegramOtpToken, userId }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to sign in');
+      }
+
+      // Exchange the custom token on the Firebase client - this restores the
+      // normal Firebase session, and UseAuth syncs the skywatch_session cookie.
+      await signInWithCustomToken(auth, data.customToken);
+
+      const nextPath =
+        new URLSearchParams(window.location.search).get('next') || '/';
+      await router.replace(nextPath);
+    } catch (error: any) {
+      setTelegramError(error.message || 'Sign-in failed');
+      setTelegramStep('otp');
+    } finally {
+      telegramSigningRef.current = false;
+      setTelegramLoading(false);
     }
   };
 
@@ -123,6 +357,153 @@ export default function SignInPage() {
           </svg>
           <span>Continue with Google</span>
         </button>
+
+        {/* Telegram Sign In */}
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-slate-600"></div>
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="px-2 bg-slate-800 text-slate-400">Or sign in with Telegram</span>
+          </div>
+        </div>
+
+        {telegramError && (
+          <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
+            <p className="text-red-400 text-sm">{telegramError}</p>
+          </div>
+        )}
+
+        {telegramStep === 'signing' ? (
+          <div className="flex items-center justify-center space-x-3 py-4">
+            <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-cyan-500"></div>
+            <span className="text-slate-300">Signing you in...</span>
+          </div>
+        ) : telegramStep === 'choose' ? (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-400">
+              Multiple SkyWatch accounts are linked to{' '}
+              <span className="font-semibold text-cyan-400">
+                @{telegramUsername.trim().replace(/^@/, '')}
+              </span>
+              . Choose which account to continue with.
+            </p>
+            {telegramAccounts.map((account) => (
+              <button
+                key={account.userId}
+                type="button"
+                disabled={telegramLoading}
+                onClick={() => finishTelegramLogin(account.userId)}
+                className="w-full p-4 rounded-lg border border-slate-600 bg-slate-700/40 hover:bg-slate-700/70 text-left transition-all duration-300 disabled:opacity-60"
+              >
+                <p className="font-medium text-white">
+                  {account.displayName || account.email || 'SkyWatch account'}
+                </p>
+                {account.email && (
+                  <p className="text-sm text-slate-400 mt-1">{account.email}</p>
+                )}
+                <p className="text-xs text-slate-500 mt-1 font-mono">
+                  UID: {account.userId.slice(0, 8)}…
+                </p>
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={telegramLoading}
+              onClick={() => {
+                setTelegramStep('otp');
+                setTelegramAccounts([]);
+              }}
+              className="text-sm font-medium text-slate-400 hover:text-slate-300 transition-colors duration-200"
+            >
+              ← Back to code entry
+            </button>
+          </div>
+        ) : (
+          <form
+            onSubmit={telegramStep === 'otp' ? verifyTelegramOtp : sendTelegramOtp}
+            className="space-y-4"
+          >
+            {telegramStep === 'otp' ? (
+              <>
+                <p className="text-sm text-slate-400">
+                  We sent a login code to{' '}
+                  <span className="font-semibold text-cyan-400">
+                    @{telegramUsername.trim().replace(/^@/, '')}
+                  </span>{' '}
+                  on Telegram.
+                </p>
+                <div className="flex flex-col items-center gap-3">
+                  <OtpInput
+                    value={telegramOtp}
+                    onChange={setTelegramOtp}
+                    disabled={telegramLoading}
+                  />
+                  <p className="text-xs text-slate-500">
+                    Paste the code or type each digit - automatically split across the boxes.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={telegramLoading}
+                  className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg font-medium transition-all duration-300 disabled:opacity-50"
+                >
+                  <Shield className="h-4 w-4" />
+                  <span>{telegramLoading ? 'Signing in...' : 'Verify & Sign In'}</span>
+                </button>
+                <div className="flex justify-between text-sm">
+                  <button
+                    type="button"
+                    disabled={telegramLoading}
+                    onClick={sendTelegramOtp}
+                    className="text-cyan-400 hover:text-cyan-300 transition-colors duration-200"
+                  >
+                    Resend code
+                  </button>
+                  <button
+                    type="button"
+                    disabled={telegramLoading}
+                    onClick={() => {
+                      setTelegramStep('idle');
+                      setTelegramOtpToken('');
+                      setTelegramOtp('');
+                    }}
+                    className="text-slate-400 hover:text-slate-300 transition-colors duration-200"
+                  >
+                    Change username
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="relative">
+                  <Send className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4" />
+                  <input
+                    type="text"
+                    value={telegramUsername}
+                    onChange={(e) => setTelegramUsername(e.target.value)}
+                    required
+                    className="w-full pl-10 pr-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all duration-300"
+                    placeholder="@yourtelegramusername"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={telegramLoading}
+                  className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg font-medium transition-all duration-300 disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{telegramLoading ? 'Sending code...' : 'Send Login Code'}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <p className="text-xs text-slate-500">
+                  Requires your Telegram to be linked to a SkyWatch account from the Flight
+                  Alerts page first.
+                </p>
+              </>
+            )}
+          </form>
+        )}
 
         {/* Divider */}
         <div className="relative">
