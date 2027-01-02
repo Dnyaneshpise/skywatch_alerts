@@ -1,0 +1,22 @@
+.git
+.gitignore
+.github
+.next
+.sf
+.env
+.env.local
+node_modules
+npm-debug.log*
+README.md
+Contributing.md
+LEARN.md
+CODE_OF_CONDUCT.md
+SECURITY.md
+LICENSE
+*.md
+*.docx
+*.drawio
+SkyWatch Architecture Diagram.png
+Dockerfile
+docker-compose.yml
+.dockerignore

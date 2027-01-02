@@ -1,192 +1,198 @@
 # ✈️ SkyWatch Alerts
 
-**SkyWatch Alerts** is a real-time flight tracking and proximity alert system that keeps you informed about aircraft activity in your area. Perfect for aviation enthusiasts, drone pilots, researchers, or anyone curious about local air traffic.
----
-## 🌟GSSoC'25
+**SkyWatch Alerts** is a real-time flight tracking and proximity alert system that keeps you informed about aircraft activity in your area. Built with Next.js, Leaflet, Firebase, and ADS-B.lol live telemetry, it is ideal for aviation enthusiasts, drone pilots, researchers, and anyone curious about local air traffic.
 
-![GSSoC Logo](https://github.com/dimpal-yadav/Foodie/blob/main/images/GSSoC.png)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-skywatch--alerts.vercel.app-0ea5e9?style=for-the-badge&logo=vercel)](https://skywatch-alerts.vercel.app)
+[![Winter of Code](https://img.shields.io/badge/Winter%20of%20Code-2027-38bdf8?style=for-the-badge)](https://www.winterofcode.xyz/#timeline)
+[![GitHub Stars](https://img.shields.io/github/stars/Dnyaneshpise/skywatch_alerts?style=for-the-badge&color=facc15)](https://github.com/Dnyaneshpise/skywatch_alerts/stargazers)
+[![GitHub Issues](https://img.shields.io/github/issues/Dnyaneshpise/skywatch_alerts?style=for-the-badge&color=22c55e)](https://github.com/Dnyaneshpise/skywatch_alerts/issues)
 
-🌟 **Exciting News...**
-
-🚀 This project is now an official part of GirlScript Summer of Code – GSSoC'25! 💻 We're thrilled to welcome contributors from all over India and beyond to collaborate, build, and grow *Skyeatch_alerts!* Let’s make learning and career development smarter – together! 🌟
-
-GSSoC is one of India’s **largest 3-month-long open-source programs** that encourages developers of all levels to contribute to real-world projects while learning, collaborating, and growing together.
-
-🌈 With **mentorship, community support**, and **collaborative coding**, it's the perfect platform for developers to:
-
-- ✨ Improve their skills
-- 🤝 Contribute to impactful projects
-- 🏆 Get recognized for their work
-- 📜 Receive certificates and swag!
-
-🎉 **I can’t wait to welcome new contributors** from GSSoC 2025 to this Skywatch_alerts project family! Let's build, learn, and grow together — one commit at a time. 
 ---
 
+## ❄️ Winter of Code 2027
+
+🚀 **SkyWatch Alerts is an official participating project in [Winter of Code 2027](https://www.winterofcode.xyz/#timeline)!**
+
+We are thrilled to welcome contributors of all skill levels to collaborate, ship real features, and grow with the SkyWatch Alerts community.
+
+### 📅 Program Timeline
+Check the full schedule at **[winterofcode.xyz/#timeline](https://www.winterofcode.xyz/#timeline)**:
+- **Registration & Onboarding:** Open until **January 15, 2027**
+- **60-Day Contribution Sprint:** **January 16 – March 15, 2027**
+
+### 🎯 How to Participate
+1. **Pick an issue** tagged with `level 1` (Beginner) or `level 2` (Medium) in the [Issues tab](https://github.com/Dnyaneshpise/skywatch_alerts/issues).
+2. **Comment on the issue** to get assigned before opening a pull request.
+3. **Read** [Contributing.md](Contributing.md) and [LEARN.md](LEARN.md) to set up your local environment.
+4. **Ship clean PRs** with passing `npm run lint` and `npm run build` checks.
+
+---
 
 ## 🚀 Features
 
 ### 📡 Live Flight Tracking
-Track aircraft in real-time, displaying key details such as:
-- Altitude
-- Speed
-- Heading
-- Aircraft model and flight number
+Track aircraft in real-time on an interactive Leaflet radar map, displaying:
+- Altitude, speed, and heading
+- Callsign, ICAO24 hex, and aircraft details
+- Live search, filtering, and auto-centering on your location
 
-### 🔔 Smart Proximity Alerts
-Get notified when an aircraft enters a user-defined radius:
-- Set your own geolocation or enter coordinates manually
-- Customize lead times before aircraft arrival
-- Receive alerts directly via email
+### 🔔 Smart Proximity & Telegram / Email Alerts
+Get notified when an aircraft enters your configured radius:
+- Use browser geolocation or pick coordinates directly on the map
+- Customize alert radius and filters
+- Receive alerts via **Telegram Bot**, **Resend Email**, or a **custom webhook**
+- Sign in with Email/Password, Google Auth, or **Telegram OTP**
 
-### 📈 Flight History (Flight Archaeology)
-Analyze past flight patterns:
-- Browse historical flight paths
-- Understand aircraft behavior over time
-- Useful for research, safety checks, and enthusiasts
+### 📊 Flight Statistics & Fun Section
+- Real-time flight statistics dashboard (`/statistics`)
+- Interactive aviation facts and mini quiz (`/fun-section`)
+- User profile, feedback, and contact pages
 
-### 🛠️ How It Works
-
-1. **Set Your Location**
-   - Allow browser geolocation access **OR**
-   - Manually enter coordinates (latitude & longitude)
-
-2. **Configure Alerts**
-   - Choose your alert radius (e.g. 10 km around your location)
-   - Filter by aircraft type or altitude range (optional)
-   - Set your preferred lead time for notifications
-
-3. **Receive Notifications**
-   - When a matching flight enters your defined area, you'll receive an email alert in real-time
+---
 
 ## 📁 Project Structure
-The repository follows a Next.js (App Router) structure with clearly separated app routes, components, hooks, and libraries.
-```
+
+```text
 skywatch_alerts/
-├─ .github/                      # CI workflows and issue templates
-├─ public/                       # Static assets served as-is
-│  ├─ screenshots/               # App screenshots used in README
-│  ├─ marker-icon.png            # Leaflet default marker assets
-│  ├─ marker-icon-2x.png
-│  └─ marker-shadow.png
+├─ .github/                         # Issue/PR templates & automation workflows
+├─ public/                          # Static assets & README screenshots
+├─ scripts/
+│  ├─ check-alerts.mjs              # CLI alert-check runner
+│  └─ backfill-telegram-accounts.mjs
 ├─ src/
-│  ├─ app/                       # Next.js App Router (routes and layouts)
-│  │  ├─ layout.tsx              # Root layout
-│  │  ├─ globals.css             # Global styles (Tailwind base)
-│  │  ├─ about/                  # About page
-│  │  ├─ alerts/                 # Alerts page
-│  │  ├─ contact/                # Contact page
-│  │  ├─ Dashboard/              # Dashboard page
-│  │  ├─ feedback/               # Feedback page/route
-│  │  ├─ profile/                # Profile page
-│  │  └─ api/                    # Route handlers (serverless API)
-│  │     ├─ flights/route.ts     # Proxy to ADS-B/flight data API
-│  │     └─ feedback/route.ts    # Append feedback to temp_DB/response.txt
-│  ├─ components/                # Reusable UI and layout components
-│  │  ├─ layout/Navbar.tsx       # Top navigation bar
-│  │  ├─ Footer.tsx              # Site footer
-│  │  ├─ Header.tsx              # Page header
-│  │  └─ ui/button.tsx           # Shared button component
-│  ├─ hooks/                     # Custom React hooks
-│  │  ├─ UseAuth.tsx             # Firebase auth hook/provider
-│  │  └─ useLocation.ts          # Browser geolocation hook
-│  ├─ lib/                       # Client libraries and integrations
-│  │  └─ flights/
-│  │     ├─ adsbClient.ts        # Fetch and normalize nearby flights
-│  │     └─ firebase.js          # Firebase client/config
-│  └─ types/
-│     └─ flight.ts               # TypeScript types for flight data
-├─ temp_DB/
-│  └─ response.txt               # Temp storage for feedback submissions
-├─ eslint.config.mjs             # ESLint configuration
-├─ next.config.ts                # Next.js configuration
-├─ postcss.config.mjs            # PostCSS (Tailwind CSS) config
-├─ tailwind config (via package) # Tailwind v4 (plugin-based)
-├─ tsconfig.json                 # TypeScript configuration
-├─ package.json                  # Scripts and dependencies
+│  ├─ app/                          # Next.js App Router pages & API routes
+│  │  ├─ about/                     # About page
+│  │  ├─ alerts/                    # Proximity alerts management
+│  │  ├─ contact/                   # Contact page
+│  │  ├─ Dashboard/                 # Live radar dashboard
+│  │  ├─ feedback/                  # Feedback page
+│  │  ├─ fun-section/               # Interactive aviation quiz & facts
+│  │  ├─ profile/                   # User profile & Telegram linking
+│  │  ├─ signin/ & signup/          # Auth pages (Email, Google, Telegram OTP)
+│  │  ├─ statistics/                # Flight analytics dashboard
+│  │  └─ api/                       # Route handlers
+│  │     ├─ alerts/                 # Alert CRUD & cron check endpoint
+│  │     ├─ auth/                   # Session & Telegram OTP endpoints
+│  │     ├─ contributors/           # Dynamic SVG (10 random contributors)
+│  │     ├─ feedback/               # Feedback persistence
+│  │     ├─ flights/                # Proxy to ADS-B.lol live flight API
+│  │     └─ telegram/               # Bot linking, status, and webhook
+│  ├─ components/                   # UI, map (LiveRadar), navbar, footer
+│  ├─ hooks/                        # UseAuth & useLocation hooks
+│  ├─ lib/                          # ADS-B client, Firebase, server helpers
+│  └─ types/                        # TypeScript types
+├─ .env.local.example               # Environment variable template
+├─ Contributing.md                  # Contribution & PR workflow guide
+├─ LEARN.md                         # Detailed installation & learning guide
+└─ package.json                     # Dependencies & scripts
 ```
-- API routes under `src/app/api/*` run on the server (Edge/Node) and can safely call third-party services.
-- Flight data proxy: `api/flights/route.ts` fetches data from `https://api.adsb.lol/` and normalizes it via `src/lib/flights/adsbClient.ts` on the client.
-- Alerts and feedback are now persisted in Firebase Firestore. Protected pages use a Firebase-backed session cookie, and alert checks can be run from `POST /api/alerts/check` with `CRON_SECRET`.
-- Real notifications require either `RESEND_API_KEY` + `ALERT_FROM_EMAIL` or `ALERT_WEBHOOK_URL`; see `.env.local.example`.
+
+---
 
 ## 📦 Tech Stack
 
-- **Frontend**: React / Tailwind CSS / Leaflet.js (Map Rendering)
-- **Backend**: Next.js route handlers
-- **Database**: Firebase Firestore
-- **Flight Data Source**: ADS-B.lol nearby aircraft API
-- **Email Notifications**: Resend API or a custom alert webhook
-- **Geolocation**: HTML5 Geolocation API / Manual entry
+- **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, Leaflet.js, Framer Motion
+- **Backend:** Next.js Route Handlers (`src/app/api/*`)
+- **Auth & Database:** Firebase Authentication (Email/Password, Google, Custom Token / Telegram OTP) & Cloud Firestore
+- **Flight Telemetry:** [ADS-B.lol](https://api.adsb.lol/) live aircraft API
+- **Notifications:** Telegram Bot API, Resend Email API, or custom alert webhook
+
+---
 
 ## 🚀 Quick Start
-### Prerequisites
 
-- Node.js (v14 or higher)
-- MongoDB (local installation or MongoDB Atlas account)
-- npm or yarn
+### Prerequisites
+- **Node.js** `18+` (LTS recommended) and **npm**
+- **Git**
+- A **Firebase** project (Authentication + Cloud Firestore enabled)
 
 ### Installation
-Checkout [LEARN.md](LEARN.md)
+1. **Fork & Clone** the repository:
+   ```bash
+   git clone https://github.com/<your-username>/skywatch_alerts.git
+   cd skywatch_alerts
+   ```
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+3. **Configure environment variables:**
+   Copy `.env.local.example` to `.env.local` and fill in your Firebase keys (and optional notification keys):
+   ```bash
+   cp .env.local.example .env.local
+   ```
+4. **Run the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+For a complete walkthrough, see **[LEARN.md](LEARN.md)** and **[Contributing.md](Contributing.md)**.
 
-## 🧪 Use Cases
+### 🐳 Run with Docker
+1. Ensure `.env.local` is configured (see `.env.local.example`).
+2. Build and start the container:
+   ```bash
+   docker compose --env-file .env.local up --build
+   ```
+   Or build directly with `docker build` (passing `NEXT_PUBLIC_FIREBASE_*` as `--build-arg`) and run:
+   ```bash
+   docker run -p 3000:3000 --env-file .env.local skywatch-alerts
+   ```
 
-- **Spotting local aircraft activity**
-- **Drone pilot airspace awareness**
-- **Aviation research or education**
-- **General curiosity about flights above you**
+### ☁️ Free Deployment Options
+- **Vercel (Recommended for Next.js):** Zero-config deployments from GitHub with automatic preview URLs.
+- **Cloudflare Workers / Pages (OpenNext):** Free global edge hosting.
+- **Docker-based Free Tiers:** **Render** (free Web Service), **Fly.io** (free allowance), **Koyeb**, or **Oracle Cloud Always Free** VM using the included `Dockerfile`.
 
-## 🔧 Additional Setup Details
-**Getting API Credentials**
-- OpenSky Network API
-   1. Register at https://opensky-network.org/
-   2. Free accounts have limited requests per day
-
-- Mapbox Access Token
-   1. Create a free account at https://www.mapbox.com/
-   2. Generate an access token from your account dashboard
-
-- Email Service Setup  <br>
-   For Gmail, you'll need to generate an App Password:
-  1. Enable 2-factor authentication on your Google account
-  2. Go to Google Account Settings > Security > App passwords
-  3. Generate a password for SkyWatch Alerts
+---
 
 ## 📸 Screenshots
 
 ### 🏠 Home Page
-
 ![Home Page](./public/screenshots/home.png)
 
----
-
 ### ℹ️ About Page
-
 ![About Page](./public/screenshots/about.png)
 
----
-
 ### 🚨 Alert Page
-
 ![Alert Page](./public/screenshots/alert.png)
 
+---
 
+## ⭐ Support & Start Contributing!
 
-## Upcoming Updates
-Looking to contribute? Here are a few beginner-friendly areas where you can help improve the project:
+If you like **SkyWatch Alerts** or are participating in **Winter of Code 2027**, please **give this repository a ⭐ Star** on GitHub! Starring the project helps more open-source contributors discover it and keeps the community growing.
 
-- Integrating a persistent **database** (e.g. MongoDB for storing user preferences and alerts)
-- Adding **real-time alert systems** (email, WhatsApp, or push notifications)
-- Enhancing **map features** (e.g. better markers, aircraft paths, clustering)
-- Adding unit and integration **tests**
-- Improving the **UI/UX design** and responsiveness
+[![Star this repo](https://img.shields.io/badge/⭐%20Star%20This%20Repo-Dnyaneshpise%2Fskywatch__alerts-facc15?style=for-the-badge&logo=github)](https://github.com/Dnyaneshpise/skywatch_alerts)
+[![Explore Issues](https://img.shields.io/badge/🐛%20Browse%20Open%20Issues-Winter%20of%20Code-0ea5e9?style=for-the-badge&logo=github)](https://github.com/Dnyaneshpise/skywatch_alerts/issues)
 
-## Contributing
+---
 
-Pull requests are welcome! If you’re unsure where to start, check out the **Upcoming Updates** section above or open an issue.
+## 🤝 Featured Contributors
 
-If you find this project helpful, please consider giving it a ⭐ **star** to support its development and visibility!
+Every page refresh randomly selects **10 contributors** from the SkyWatch Alerts community! Refresh the page to discover more contributors:
 
+<p align="center">
+  <a href="https://github.com/Dnyaneshpise/skywatch_alerts/graphs/contributors">
+    <img src="https://skywatch-alerts.vercel.app/api/contributors" alt="Featured SkyWatch Alerts Contributors (10 randomly picked on every refresh)" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>Want to see your avatar here? Pick a <code>level 1</code> or <code>level 2</code> issue and open your first PR! • <a href="https://github.com/Dnyaneshpise/skywatch_alerts/graphs/contributors">View all contributors →</a></sub>
+</p>
+
+---
+
+## ❓ Troubleshooting
+
+- **Firebase auth or Firestore errors:** Verify all `NEXT_PUBLIC_FIREBASE_*` values and `FIREBASE_SERVICE_ACCOUNT` in `.env.local`.
+- **Notifications not sending:** Configure either `RESEND_API_KEY` + `ALERT_FROM_EMAIL`, `TELEGRAM_BOT_TOKEN` + `TELEGRAM_BOT_USERNAME`, or `ALERT_WEBHOOK_URL` in `.env.local`.
+- **Live flights not loading:** Check your internet connection and verify `/api/flights` can reach `https://api.adsb.lol/`.
+- **Map tiles or geolocation issues:** Allow location permissions in your browser or enter coordinates manually.
+
+---
 
 ## ⚠️ Disclaimer
 
@@ -194,25 +200,4 @@ SkyWatch Alerts is for **informational purposes only**. It should not be used fo
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [MIT License](LICENSE) file for details.
-
-## ❓ Troubleshooting
-Common issues and solutions:
-
-- Connection to MongoDB fails
-   Ensure MongoDB is running locally or your MongoDB Atlas connection string is correct
-
-- Map doesn't display
-   Verify your Mapbox access token is correctly set in the frontend .env file
-
-- Email notifications not working
-   Check your email service credentials in the backend .env file
-   For Gmail, ensure you're using an App Password, not your regular password
-
-- Flight data not loading
-   Verify your OpenSky API credentials are correct
-
-## ⭐ Support the Project
-If you find this project useful, please give it a star on GitHub!
-
----
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.

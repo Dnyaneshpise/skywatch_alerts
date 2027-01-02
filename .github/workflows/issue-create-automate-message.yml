@@ -16,7 +16,7 @@ jobs:
         with:
           script: |
             const issueNumber = context.issue.number;
-            const commentBody = `### Thank you for raising this issue!\n We'll review it as soon as possible. We truly appreciate your contributions! ✨\n\n> Meanwhile make sure you've visited the README.md, CONTRIBUTING.md, and CODE_OF_CONDUCT.md before creating a PR for this. Also, please do NOT create a PR until this issue has been assigned to you. 😊`;
+            const commentBody = `### Thank you for raising this issue! ✈️\nWe'll review it as soon as possible. We truly appreciate your contributions to **SkyWatch Alerts** and **Winter of Code 2027**! ❄️\n\n> Meanwhile, please make sure you've checked [README.md](README.md), [Contributing.md](Contributing.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Also, please **do not create a PR until this issue is assigned to you** — and don't forget to ⭐ star the repo!`;
 
             await github.rest.issues.createComment({
               owner: context.repo.owner,
